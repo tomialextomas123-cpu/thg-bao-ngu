@@ -1,0 +1,510 @@
+-- language: Lua, file: hbao_menu_fixed_esp.lua, target: Roblox Executor / Lua Engine
+-- *Hbao gay Menu Tiếng Việt: Tốc độ, Nhảy vô cực, Noclip, FullBright, ESP (Đã fix), Dịch chuyển, Rejoin*
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+local TweenService = game:GetService("TweenService")
+local Lighting = game:GetService("Lighting")
+local TeleportService = game:GetService("TeleportService")
+
+local LocalPlayer = Players.LocalPlayer
+
+-- Hàm lấy vị trí đặt GUI an toàn chống bị game xóa hoặc executor chặn
+local function GetSafeParent()
+    if gethui then
+        return gethui()
+    elseif syn and syn.protect_gui then
+        local sg = Instance.new("ScreenGui")
+        syn.protect_gui(sg)
+        sg.Parent = CoreGui
+        return sg
+    else
+        local success, parent = pcall(function()
+            return CoreGui
+        end)
+        if success and parent then
+            return parent
+        else
+            return LocalPlayer:WaitForChild("PlayerGui")
+        end
+    end
+end
+
+-- Xóa menu cũ nếu đã từng bật trước đó để tránh trùng lặp
+local parentTarget = GetSafeParent()
+for _, v in pairs(parentTarget:GetChildren()) do
+    if v.Name == "HbaoRainbowMenu" then
+        v:Destroy()
+    end
+end
+
+-- Cấu hình trạng thái tính năng (Đã bỏ Swim)
+local Config = {
+    Speed = 16,
+    InfJump = false,
+    ESP = false,
+    Noclip = false,
+    FullBright = false
+}
+
+-- Lưu thông số sáng gốc
+local OldLighting = {
+    Brightness = Lighting.Brightness,
+    ClockTime = Lighting.ClockTime,
+    FogEnd = Lighting.FogEnd,
+    GlobalShadows = Lighting.GlobalShadows,
+    Ambient = Lighting.Ambient
+}
+
+-- Tạo ScreenGui chính
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "HbaoRainbowMenu"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.DisplayOrder = 999999
+ScreenGui.Parent = parentTarget
+
+-- Nút tròn 'S' dùng để ẩn/hiện menu
+local ToggleBtn = Instance.new("TextButton")
+ToggleBtn.Name = "ToggleButtonS"
+ToggleBtn.Parent = ScreenGui
+ToggleBtn.Size = UDim2.new(0, 50, 0, 50)
+ToggleBtn.Position = UDim2.new(0.05, 0, 0.25, 0)
+ToggleBtn.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+ToggleBtn.Text = "S"
+ToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+ToggleBtn.TextSize = 24
+ToggleBtn.Font = Enum.Font.GothamBold
+ToggleBtn.Active = true
+ToggleBtn.Draggable = true
+
+local UICornerBtn = Instance.new("UICorner")
+UICornerBtn.CornerRadius = UDim.new(1, 0)
+UICornerBtn.Parent = ToggleBtn
+
+local UIStrokeBtn = Instance.new("UIStroke")
+UIStrokeBtn.Thickness = 2.5
+UIStrokeBtn.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+UIStrokeBtn.Parent = ToggleBtn
+
+-- Khung Menu Chính
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Parent = ScreenGui
+MainFrame.Size = UDim2.new(0, 320, 0, 380)
+MainFrame.Position = UDim2.new(0.35, 0, 0.2, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Visible = true
+
+local UICornerFrame = Instance.new("UICorner")
+UICornerFrame.CornerRadius = UDim.new(0, 12)
+UICornerFrame.Parent = MainFrame
+
+local UIStrokeFrame = Instance.new("UIStroke")
+UIStrokeFrame.Thickness = 2
+UIStrokeFrame.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+UIStrokeFrame.Parent = MainFrame
+
+-- Hiệu ứng đổi màu Rainbow cho viền
+task.spawn(function()
+    local hue = 0
+    while task.wait(0.02) do
+        hue = (hue + 0.008) % 1
+        local rainbowColor = Color3.fromHSV(hue, 0.85, 1)
+        UIStrokeBtn.Color = rainbowColor
+        UIStrokeFrame.Color = rainbowColor
+    end
+end)
+
+-- Tiêu đề Menu
+local Header = Instance.new("Frame")
+Header.Name = "Header"
+Header.Parent = MainFrame
+Header.Size = UDim2.new(1, 0, 0, 45)
+Header.BackgroundTransparency = 1
+
+local TitleLabel = Instance.new("TextLabel")
+TitleLabel.Name = "TitleLabel"
+TitleLabel.Parent = Header
+TitleLabel.Size = UDim2.new(1, 0, 1, 0)
+TitleLabel.BackgroundTransparency = 1
+TitleLabel.Text = "Hbao gay"
+TitleLabel.TextSize = 22
+TitleLabel.Font = Enum.Font.GothamBold
+
+task.spawn(function()
+    local hue = 0.5
+    while task.wait(0.02) do
+        hue = (hue + 0.008) % 1
+        TitleLabel.TextColor3 = Color3.fromHSV(hue, 0.8, 1)
+    end
+end)
+
+-- Nút bấm 'S' bật/tắt khung menu
+ToggleBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = not MainFrame.Visible
+end)
+
+-- Danh sách cuộn chứa chức năng
+local Container = Instance.new("ScrollingFrame")
+Container.Name = "Container"
+Container.Parent = MainFrame
+Container.Position = UDim2.new(0, 12, 0, 50)
+Container.Size = UDim2.new(1, -24, 1, -62)
+Container.BackgroundTransparency = 1
+Container.ScrollBarThickness = 3
+Container.CanvasSize = UDim2.new(0, 0, 0, 460)
+
+local UIListLayout = Instance.new("UIListLayout")
+UIListLayout.Parent = Container
+UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+UIListLayout.Padding = UDim.new(0, 8)
+
+-- Hàm tạo nút Bật/Tắt
+local function CreateToggleButton(text, callback)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 0, 36)
+    btn.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
+    btn.Text = text
+    btn.TextColor3 = Color3.fromRGB(200, 200, 210)
+    btn.Font = Enum.Font.GothamMedium
+    btn.TextSize = 13
+    btn.TextXAlignment = Enum.TextXAlignment.Left
+    btn.Parent = Container
+
+    local padding = Instance.new("UIPadding")
+    padding.PaddingLeft = UDim.new(0, 12)
+    padding.Parent = btn
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 8)
+    corner.Parent = btn
+
+    local indicator = Instance.new("Frame")
+    indicator.Size = UDim2.new(0, 12, 0, 12)
+    indicator.Position = UDim2.new(1, -24, 0.5, -6)
+    indicator.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
+    indicator.Parent = btn
+
+    local indCorner = Instance.new("UICorner")
+    indCorner.CornerRadius = UDim.new(1, 0)
+    indCorner.Parent = indicator
+
+    local state = false
+    btn.MouseButton1Click:Connect(function()
+        state = not state
+        TweenService:Create(indicator, TweenInfo.new(0.2), {
+            BackgroundColor3 = state and Color3.fromRGB(0, 235, 140) or Color3.fromRGB(50, 50, 60)
+        }):Play()
+        btn.TextColor3 = state and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(200, 200, 210)
+        callback(state)
+    end)
+    return btn
+end
+
+-- Hàm tạo nút hành động
+local function CreateActionButton(text, callback)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 0, 36)
+    btn.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+    btn.Text = text
+    btn.TextColor3 = Color3.fromRGB(0, 170, 255)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 13
+    btn.Parent = Container
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 8)
+    corner.Parent = btn
+
+    btn.MouseButton1Click:Connect(callback)
+    return btn
+end
+
+-- Hàm tạo thanh trượt (Slider)
+local function CreateSlider(text, minVal, maxVal, defaultVal, callback)
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(1, 0, 0, 48)
+    frame.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
+    frame.Parent = Container
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 8)
+    corner.Parent = frame
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, -20, 0, 20)
+    label.Position = UDim2.new(0, 10, 0, 4)
+    label.BackgroundTransparency = 1
+    label.Text = text .. ": " .. tostring(defaultVal)
+    label.TextColor3 = Color3.fromRGB(220, 220, 230)
+    label.Font = Enum.Font.GothamMedium
+    label.TextSize = 13
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = frame
+
+    local sliderBg = Instance.new("Frame")
+    sliderBg.Position = UDim2.new(0, 10, 0, 28)
+    sliderBg.Size = UDim2.new(1, -20, 0, 8)
+    sliderBg.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+    sliderBg.Parent = frame
+
+    local bgCorner = Instance.new("UICorner")
+    bgCorner.CornerRadius = UDim.new(1, 0)
+    bgCorner.Parent = sliderBg
+
+    local fill = Instance.new("Frame")
+    fill.Size = UDim2.new((defaultVal - minVal)/(maxVal - minVal), 0, 1, 0)
+    fill.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+    fill.BorderSizePixel = 0
+    fill.Parent = sliderBg
+
+    local fillCorner = Instance.new("UICorner")
+    fillCorner.CornerRadius = UDim.new(1, 0)
+    fillCorner.Parent = fill
+
+    local sliderBtn = Instance.new("TextButton")
+    sliderBtn.Size = UDim2.new(1, 0, 1, 0)
+    sliderBtn.BackgroundTransparency = 1
+    sliderBtn.Text = ""
+    sliderBtn.Parent = sliderBg
+
+    local dragging = false
+    sliderBtn.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+        end
+    end)
+    sliderBtn.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
+
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local pos = math.clamp((input.Position.X - sliderBg.AbsolutePosition.X) / sliderBg.AbsoluteSize.X, 0, 1)
+            fill.Size = UDim2.new(pos, 0, 1, 0)
+            local val = math.floor(minVal + (maxVal - minVal) * pos)
+            label.Text = text .. ": " .. tostring(val)
+            callback(val)
+        end
+    end)
+end
+
+-- Ô nhập tên Teleport người chơi
+local function CreatePlayerTeleportUI()
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(1, 0, 0, 50)
+    frame.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
+    frame.Parent = Container
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 8)
+    corner.Parent = frame
+
+    local textBox = Instance.new("TextBox")
+    textBox.Size = UDim2.new(0, 175, 0, 32)
+    textBox.Position = UDim2.new(0, 8, 0.5, -16)
+    textBox.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+    textBox.Text = ""
+    textBox.PlaceholderText = "Nhập tên người chơi..."
+    textBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+    textBox.PlaceholderColor3 = Color3.fromRGB(150, 150, 150)
+    textBox.Font = Enum.Font.Gotham
+    textBox.TextSize = 12
+    textBox.Parent = frame
+
+    local boxCorner = Instance.new("UICorner")
+    boxCorner.CornerRadius = UDim.new(0, 6)
+    boxCorner.Parent = textBox
+
+    local tpBtn = Instance.new("TextButton")
+    tpBtn.Size = UDim2.new(0, 85, 0, 32)
+    tpBtn.Position = UDim2.new(1, -93, 0.5, -16)
+    tpBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+    tpBtn.Text = "Dịch Chuyển"
+    tpBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    tpBtn.Font = Enum.Font.GothamBold
+    tpBtn.TextSize = 11
+    tpBtn.Parent = frame
+
+    local btnCorner = Instance.new("UICorner")
+    btnCorner.CornerRadius = UDim.new(0, 6)
+    btnCorner.Parent = tpBtn
+
+    tpBtn.MouseButton1Click:Connect(function()
+        local query = string.lower(textBox.Text)
+        if query == "" then return end
+        for _, plr in pairs(Players:GetPlayers()) do
+            if plr ~= LocalPlayer and (string.sub(string.lower(plr.Name), 1, #query) == query or string.sub(string.lower(plr.DisplayName), 1, #query) == query) then
+                if plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                    LocalPlayer.Character.HumanoidRootPart.CFrame = plr.Character.HumanoidRootPart.CFrame + Vector3.new(0, 3, 0)
+                end
+                break
+            end
+        end
+    end)
+end
+
+-- === ĐĂNG KÝ CÁC CHỨC NĂNG VÀO MENU ===
+
+CreateSlider("Tốc độ chạy", 1, 500, 16, function(val)
+    Config.Speed = val
+end)
+
+CreateToggleButton("Nhảy Vô Cực", function(state)
+    Config.InfJump = state
+end)
+
+CreateToggleButton("Đi Xuyên Tường (Noclip)", function(state)
+    Config.Noclip = state
+end)
+
+CreateToggleButton("Bật Sáng Toàn Bản Đồ (FullBright)", function(state)
+    Config.FullBright = state
+    if not state then
+        Lighting.Brightness = OldLighting.Brightness
+        Lighting.ClockTime = OldLighting.ClockTime
+        Lighting.FogEnd = OldLighting.FogEnd
+        Lighting.GlobalShadows = OldLighting.GlobalShadows
+        Lighting.Ambient = OldLighting.Ambient
+    end
+end)
+
+CreateToggleButton("ESP (Nhìn Xuyên Tường)", function(state)
+    Config.ESP = state
+end)
+
+CreatePlayerTeleportUI()
+
+CreateActionButton("Vào Lại Server (Rejoin)", function()
+    pcall(function()
+        TeleportService:Teleport(game.PlaceId, LocalPlayer)
+    end)
+end)
+
+-- === XỬ LÝ VÒNG LẶP SỰ KIỆN CHÍNH ===
+RunService.Stepped:Connect(function()
+    local char = LocalPlayer.Character
+    if not char then return end
+
+    local humanoid = char:FindFirstChildOfClass("Humanoid")
+    if humanoid then
+        humanoid.WalkSpeed = Config.Speed
+    end
+
+    if Config.Noclip then
+        for _, part in pairs(char:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.CanCollide = false
+            end
+        end
+    end
+
+    if Config.FullBright then
+        Lighting.Brightness = 2
+        Lighting.ClockTime = 14
+        Lighting.FogEnd = 7863001
+        Lighting.GlobalShadows = false
+        Lighting.Ambient = Color3.fromRGB(255, 255, 255)
+    end
+end)
+
+UserInputService.JumpRequest:Connect(function()
+    if Config.InfJump and LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+        LocalPlayer.Character:FindFirstChildOfClass("Humanoid"):ChangeState(Enum.HumanoidStateType.Jumping)
+    end
+end)
+
+-- Hệ thống ESP Chams + Tên chuẩn xác hoạt động liên tục
+local function SetupESP(char, plr)
+    if not char then return end
+    
+    -- Xóa bản cũ nếu có
+    if char:FindFirstChild("HbaoHighlight") then
+        char.HbaoHighlight:Destroy()
+    end
+    
+    -- Tạo Highlight hiển thị xuyên tường
+    local hl = Instance.new("Highlight")
+    hl.Name = "HbaoHighlight"
+    hl.FillColor = Color3.fromRGB(255, 0, 120)
+    hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+    hl.FillTransparency = 0.4
+    hl.OutlineTransparency = 0
+    hl.Adornee = char
+    hl.Parent = char
+
+    -- Tạo tên người chơi trên đầu
+    local hrp = char:WaitForChild("HumanoidRootPart", 5)
+    if hrp then
+        if hrp:FindFirstChild("HbaoNameTag") then
+            hrp.HbaoNameTag:Destroy()
+        end
+
+        local bb = Instance.new("BillboardGui")
+        bb.Name = "HbaoNameTag"
+        bb.Adornee = hrp
+        bb.Size = UDim2.new(0, 120, 0, 30)
+        bb.StudsOffset = Vector3.new(0, 3, 0)
+        bb.AlwaysOnTop = true
+        bb.Parent = hrp
+
+        local txt = Instance.new("TextLabel")
+        txt.Size = UDim2.new(1, 0, 1, 0)
+        txt.BackgroundTransparency = 1
+        txt.Text = plr.Name
+        txt.TextColor3 = Color3.fromRGB(255, 235, 0)
+        txt.TextStrokeTransparency = 0
+        txt.Font = Enum.Font.GothamBold
+        txt.TextSize = 13
+        txt.Parent = bb
+    end
+end
+
+local function ApplyESPToPlayer(plr)
+    if plr == LocalPlayer then return end
+    plr.CharacterAdded:Connect(function(char)
+        task.wait(1)
+        if Config.ESP then
+            SetupESP(char, plr)
+        end
+    end)
+    if plr.Character then
+        SetupESP(plr.Character, plr)
+    end
+end
+
+for _, plr in pairs(Players:GetPlayers()) do
+    ApplyESPToPlayer(plr)
+end
+Players.PlayerAdded:Connect(ApplyESPToPlayer)
+
+-- Bật/tắt trạng thái ESP realtime qua Config
+RunService.RenderStepped:Connect(function()
+    for _, plr in pairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer and plr.Character then
+            local hl = plr.Character:FindFirstChild("HbaoHighlight")
+            local hrp = plr.Character:FindFirstChild("HumanoidRootPart")
+            local tag = hrp and hrp:FindFirstChild("HbaoNameTag")
+
+            if Config.ESP then
+                if not hl then
+                    SetupESP(plr.Character, plr)
+                else
+                    hl.Enabled = true
+                    if tag then tag.Enabled = true end
+                end
+            else
+                if hl then hl.Enabled = false end
+                if tag then tag.Enabled = false end
+            end
+        end
+    end
+end)
